@@ -101,10 +101,11 @@ pub fn drive_device(
             if force_full_render
                 || change_tracker.update(&buffer, &mut previous, &mut changed_rects)
             {
-                if asleep {
+                //if asleep {
+                    println!("wakeup device");
                     device.wake_up().expect("wakeup failed");
                     asleep = false;
-                }
+                //}
 
                 if change_tracker.get_max_changes() > max_partial_per_pixel {
                     force_full_render = true;
@@ -187,10 +188,21 @@ pub fn drive_device(
             }
         }
     }
+    println!("Almost stopped");
 
+/*    if asleep {
+        device.wake_up().expect("wakeup failed");
+        asleep = false;
+    }
+
+    println!("Doing full update");
+    let empty = BinaryFrameBuffer::<BinaryColor>::new(size.width, size.height);
+    device.update(empty.buffer()).expect("refresh failed");
+    std::thread::sleep(Duration::from_secs(5));    */
     if !asleep {
         device.sleep().expect("sleep failed");
     }
+
 
     println!("Device driver stopped");
     //     // Setup the graphics

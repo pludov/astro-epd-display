@@ -43,7 +43,7 @@ impl EpdDevice {
         println!("Frame bit count: {counts}, full={full}");
 
         if !full && self.current_frame.is_some() && self.cur_partial < self.max_partial {
-            if !self.memory_content {
+            //if !self.memory_content {
                 self.epd4in2
                     .update_old_frame(
                         &mut self.spi,
@@ -53,7 +53,7 @@ impl EpdDevice {
                     .map_err(|e| Error::HWError(format!("SPI error{:?}", e)))?;
 
                 self.memory_content = true;
-            }
+            //}
             self.epd4in2
                 .update_new_frame(&mut self.spi, &*new_frame, &mut self.delay)
                 .map_err(|e| Error::HWError(format!("SPI error{:?}", e)))?;
@@ -75,6 +75,13 @@ impl EpdDevice {
             self.cur_partial = 0;
         }
         self.current_frame = Some(new_frame);
+
+/*        if full {
+            std::thread::sleep(std::time::Duration::from_millis(3000));
+        } else {
+            std::thread::sleep(std::time::Duration::from_millis(500));
+        }*/
+
         Ok(())
     }
 }

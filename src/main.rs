@@ -220,8 +220,10 @@ async fn main() {
     let local = task::LocalSet::new();
     local
         .run_until(async move {
-            start_scraper(&args);
-            run_server(sender, args.port).await
+            select!(
+                _ = start_scraper(&args) => (),
+                _ = run_server(sender, args.port) => (),
+            )
         })
         .await;
     driver.join().unwrap();

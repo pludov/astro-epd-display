@@ -62,10 +62,10 @@ async fn scrape(scrape_program: &str) {
     }
 }
 
-pub fn start_scraper(args: &Args) {
+pub async fn start_scraper(args: &Args) {
     if let Some(scrape_program) = args.scrape_command.clone() {
-        task::spawn(async move {
-            scrape(&scrape_program).await;
-        });
+        scrape(&scrape_program).await;
+    } else {
+        std::future::pending::<()>().await;
     }
 }
