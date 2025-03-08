@@ -19,6 +19,7 @@ struct EpdDevice {
     delay: Delay,
     // Does the device still has in memory the current frame
     memory_content: bool,
+    woke_up: bool,
     // Last rendered frame. Required for partial update
     current_frame: Option<Box<Vec<u8>>>,
     max_partial: u8,
@@ -27,6 +28,10 @@ struct EpdDevice {
 
 impl EpdDevice {
     fn internal_update(&mut self, buffer: &[u8], full: bool) -> Result<(), Error> {
+        if !self.woke_up {
+            println!("Detected sleep / wakeup mismatch, waking up");
+            self.wake_up()?;
+        }
         // Inverse the buffer so default is white
         let new_frame: Box<Vec<u8>> = Box::new(buffer.iter().map(|x| !x).collect());
         // FIXME: rotate
@@ -44,15 +49,15 @@ impl EpdDevice {
 
         if !full && self.current_frame.is_some() && self.cur_partial < self.max_partial {
             //if !self.memory_content {
-                self.epd4in2
-                    .update_old_frame(
-                        &mut self.spi,
-                        &*self.current_frame.as_ref().unwrap(),
-                        &mut self.delay,
-                    )
-                    .map_err(|e| Error::HWError(format!("SPI error{:?}", e)))?;
+            self.epd4in2
+                .update_old_frame(
+                    &mut self.spi,
+                    &*self.current_frame.as_ref().unwrap(),
+                    &mut self.delay,
+                )
+                .map_err(|e| Error::HWError(format!("SPI error{:?}", e)))?;
 
-                self.memory_content = true;
+            self.memory_content = true;
             //}
             self.epd4in2
                 .update_new_frame(&mut self.spi, &*new_frame, &mut self.delay)
@@ -76,7 +81,7 @@ impl EpdDevice {
         }
         self.current_frame = Some(new_frame);
 
-/*        if full {
+        /*        if full {
             std::thread::sleep(std::time::Duration::from_millis(3000));
         } else {
             std::thread::sleep(std::time::Duration::from_millis(500));
@@ -99,6 +104,7 @@ impl Device for EpdDevice {
         self.epd4in2
             .sleep(&mut self.spi, &mut self.delay)
             .map_err(|e| Error::HWError(format!("SPI error{:?}", e)))?;
+        self.woke_up = false;
         Ok(())
     }
 
@@ -107,6 +113,7 @@ impl Device for EpdDevice {
             .wake_up(&mut self.spi, &mut self.delay)
             .map_err(|e| Error::HWError(format!("SPI error{:?}", e)))?;
         self.memory_content = false;
+        self.woke_up = true;
         Ok(())
     }
 
@@ -180,6 +187,7 @@ pub fn drive_epd(signal: Receiver<RefreshSignal>, config: &EpdConfig) {
         spi,
         delay,
         memory_content: false,
+        woke_up: true,
         current_frame: None,
         max_partial: config.max_partial_per_pixel,
         cur_partial: 0,
