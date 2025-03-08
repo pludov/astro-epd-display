@@ -47,8 +47,10 @@ impl EpdDevice {
         });
         println!("Frame bit count: {counts}, full={full}");
 
+        self.wake_up()?;
         if !full && self.current_frame.is_some() && self.cur_partial < self.max_partial {
             //if !self.memory_content {
+
             self.epd4in2
                 .update_old_frame(
                     &mut self.spi,
