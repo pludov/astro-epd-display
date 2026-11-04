@@ -69,7 +69,9 @@ impl EpdDevice {
 
             self.cur_partial += 1;
         } else {
+            // For some reason, the full update fails during shutdown, unless a reset is done here
             self.wake_up()?;
+
             // let (w, h) = (self.width(), self.height());
             self.epd4in2
                 .update_frame(&mut self.spi, &*new_frame, &mut self.delay)
@@ -128,7 +130,7 @@ impl Device for EpdDevice {
 }
 
 pub fn drive_epd(signal: Receiver<RefreshSignal>, config: &EpdConfig) {
-    let mut chip = Chip::new("/dev/gpiochip4").unwrap();
+    let mut chip = Chip::new("/dev/gpiochip15").unwrap();
 
     let mut spi = SpidevDevice::open("/dev/spidev1.0").unwrap();
     spi.configure(

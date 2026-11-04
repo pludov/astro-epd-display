@@ -9,7 +9,7 @@ while ! ( find /dev -maxdepth 1 -name 'spidev*' | grep -F '' > /dev/null ) ; do
     sleep 1
 done
 
-while ! [ -e /dev/gpiochip4 ]; do
+while ! [ -e /dev/gpiochip15 ]; do
 	echo "Waiting gpiochip"
 	sleep 1
 done
