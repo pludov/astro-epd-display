@@ -9,3 +9,8 @@ For a demo:
 ```bash
 astro-epd-display -scrape-command mobindi/scrape.sh --template mobindi/template.yaml
 ```
+
+The Mobindi scraper polls `/sys/class/power_supply` every two seconds. It shows
+the first battery with a valid capacity (in name order), using four charge
+segments; a lightning bolt indicates that an external power supply reports
+itself online. If no battery is available, the battery indicator is hidden.

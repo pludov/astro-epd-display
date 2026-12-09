@@ -247,4 +247,72 @@ mod test {
             Some(SystemTime::UNIX_EPOCH + Duration::from_secs(now_next_min))
         );
     }
+
+    #[test]
+    fn test_mobindi_battery_template() {
+        use crate::{
+            binary_framebuffer::BinaryFrameBuffer,
+            renderer::{self, container::ShiftedDisplay, Primitive},
+        };
+        use embedded_graphics::pixelcolor::BinaryColor;
+        use embedded_graphics_framebuf::FrameBuf;
+
+        let template = Arc::new(include_str!("../mobindi/template.yaml").to_string());
+        for (battery, segments, bolt, wifi_x) in [
+            (json!(null), 0, false, 1),
+            (json!({"capacity": 0, "online": false}), 0, false, 27),
+            (json!({"capacity": 1, "online": false}), 1, false, 27),
+            (json!({"capacity": 25, "online": false}), 1, false, 27),
+            (json!({"capacity": 26, "online": false}), 2, false, 27),
+            (json!({"capacity": 50, "online": false}), 2, false, 27),
+            (json!({"capacity": 51, "online": false}), 3, false, 27),
+            (json!({"capacity": 75, "online": false}), 3, false, 27),
+            (json!({"capacity": 76, "online": false}), 4, false, 27),
+            (json!({"capacity": 100, "online": true}), 4, true, 27),
+            (json!({"capacity": 50, "online": null}), 2, false, 27),
+        ] {
+            let state = Arc::new(json!({
+                "width": 128, "height": 64, "battery": battery,
+            }));
+            let (yaml, _) = render_template(template.clone(), state, SystemTime::now()).unwrap();
+            let primitives = renderer::parse(yaml).unwrap();
+            let Primitive::Container(container) = &primitives[0] else {
+                panic!("expected container");
+            };
+            let content = container.content.as_ref().unwrap();
+            let actual_segments = content
+                .iter()
+                .filter(|item| {
+                    matches!(
+                        item, Primitive::Progress(progress) if progress.position.x == 5
+                    )
+                })
+                .count();
+            let actual_bolt = content.iter().any(|item| {
+                matches!(
+                    item, Primitive::Progress(progress) if progress.position.x == 20
+                )
+            });
+            let wifi = content
+                .iter()
+                .find_map(|item| match item {
+                    Primitive::Image(image) => Some(image),
+                    _ => None,
+                })
+                .unwrap();
+            assert_eq!(actual_segments, segments);
+            assert_eq!(actual_bolt, bolt);
+            assert_eq!(wifi.position.x, wifi_x);
+
+            let mut buffer = BinaryFrameBuffer::<BinaryColor>::new(128, 64);
+            let mut display = FrameBuf::new(&mut buffer, 128, 64);
+            renderer::draw(&mut ShiftedDisplay::from(&mut display), &primitives).unwrap();
+            if wifi_x == 27 {
+                for (index, y) in [18, 14, 10, 6].into_iter().enumerate() {
+                    assert_eq!(buffer.get_pixel(6, y) == BinaryColor::On, index < segments);
+                }
+                assert_eq!(buffer.get_pixel(20, 7) == BinaryColor::On, bolt);
+            }
+        }
+    }
 }

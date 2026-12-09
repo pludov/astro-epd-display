@@ -2,8 +2,7 @@
 # -*- coding: utf-8 -*-
 
 
-# This python script run nmcli command to detect the wifi status
-# It outputs a json object with the wifi status
+# This script monitors connectivity, system and battery status as JSON updates.
 
 import asyncio
 import json
@@ -221,6 +220,52 @@ async def bluetooth_monitor():
         await asyncio.sleep(2)
 
 
+def get_battery_status(power_supply_path=pathlib.Path("/sys/class/power_supply")):
+    capacity = None
+    for path in sorted(power_supply_path.glob("*/capacity")):
+        try:
+            value = int(path.read_text().strip())
+            if not 0 <= value <= 100:
+                raise ValueError(f"capacity out of range: {value}")
+        except (OSError, ValueError) as error:
+            print(f"Error reading {path}: {error}", file=sys.stderr)
+            continue
+        capacity = value
+        break
+
+    if capacity is None:
+        return None
+
+    online = None
+    online_error = False
+    for path in sorted(power_supply_path.glob("*/online")):
+        try:
+            value = path.read_text().strip()
+            if value not in ("0", "1"):
+                raise ValueError(f"invalid online value: {value!r}")
+        except (OSError, ValueError) as error:
+            print(f"Error reading {path}: {error}", file=sys.stderr)
+            online_error = True
+            continue
+        if value == "1":
+            online = True
+        elif online is None:
+            online = False
+
+    if online_error and online is not True:
+        online = None
+    return {"capacity": capacity, "online": online}
+
+
+async def battery_monitor():
+    previous = object()
+    while True:
+        current = get_battery_status()
+        if current != previous:
+            previous = current
+            print(json.dumps({"battery": current}), flush=True)
+        await asyncio.sleep(2)
+
 
 async def main():
 
@@ -229,6 +274,7 @@ async def main():
         asyncio.create_task(bluetooth_monitor()),
         asyncio.create_task(systemd_monitor()),
         asyncio.create_task(wifi_level_monitor()),
+        asyncio.create_task(battery_monitor()),
     ]
     await asyncio.gather(*tasks)
 
