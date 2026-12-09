@@ -233,9 +233,6 @@ def get_battery_status(power_supply_path=pathlib.Path("/sys/class/power_supply")
         capacity = value
         break
 
-    if capacity is None:
-        return None
-
     online = None
     online_error = False
     for path in sorted(power_supply_path.glob("*/online")):
@@ -254,6 +251,8 @@ def get_battery_status(power_supply_path=pathlib.Path("/sys/class/power_supply")
 
     if online_error and online is not True:
         online = None
+    if capacity is None and online is None:
+        return None
     return {"capacity": capacity, "online": online}
 
 

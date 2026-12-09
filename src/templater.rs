@@ -260,6 +260,8 @@ mod test {
         let template = Arc::new(include_str!("../mobindi/template.yaml").to_string());
         for (battery, segments, bolt, wifi_x) in [
             (json!(null), 0, false, 1),
+            (json!({"capacity": null, "online": true}), 0, true, 27),
+            (json!({"capacity": null, "online": false}), 0, false, 27),
             (json!({"capacity": 0, "online": false}), 0, false, 27),
             (json!({"capacity": 1, "online": false}), 1, false, 27),
             (json!({"capacity": 25, "online": false}), 1, false, 27),
@@ -268,7 +270,8 @@ mod test {
             (json!({"capacity": 51, "online": false}), 3, false, 27),
             (json!({"capacity": 75, "online": false}), 3, false, 27),
             (json!({"capacity": 76, "online": false}), 4, false, 27),
-            (json!({"capacity": 100, "online": true}), 4, true, 27),
+            (json!({"capacity": 0, "online": true}), 0, true, 27),
+            (json!({"capacity": 100, "online": true}), 0, true, 27),
             (json!({"capacity": 50, "online": null}), 2, false, 27),
         ] {
             let state = Arc::new(json!({
@@ -290,7 +293,7 @@ mod test {
                 .count();
             let actual_bolt = content.iter().any(|item| {
                 matches!(
-                    item, Primitive::Progress(progress) if progress.position.x == 20
+                    item, Primitive::Progress(progress) if progress.position.x == 9
                 )
             });
             let wifi = content
@@ -303,15 +306,22 @@ mod test {
             assert_eq!(actual_segments, segments);
             assert_eq!(actual_bolt, bolt);
             assert_eq!(wifi.position.x, wifi_x);
+            assert!(!content
+                .iter()
+                .any(|item| matches!(item, Primitive::Text(_))));
 
             let mut buffer = BinaryFrameBuffer::<BinaryColor>::new(128, 64);
             let mut display = FrameBuf::new(&mut buffer, 128, 64);
             renderer::draw(&mut ShiftedDisplay::from(&mut display), &primitives).unwrap();
             if wifi_x == 27 {
-                for (index, y) in [18, 14, 10, 6].into_iter().enumerate() {
-                    assert_eq!(buffer.get_pixel(6, y) == BinaryColor::On, index < segments);
+                assert_eq!(buffer.get_pixel(2, 3), BinaryColor::On);
+                if bolt {
+                    assert_eq!(buffer.get_pixel(9, 7), BinaryColor::On);
+                } else {
+                    for (index, y) in [18, 14, 10, 6].into_iter().enumerate() {
+                        assert_eq!(buffer.get_pixel(6, y) == BinaryColor::On, index < segments);
+                    }
                 }
-                assert_eq!(buffer.get_pixel(20, 7) == BinaryColor::On, bolt);
             }
         }
     }

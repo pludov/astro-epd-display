@@ -40,6 +40,26 @@ class BatteryStatusTests(unittest.TestCase):
         (self.root / "USB0" / "online").write_text("0")
         self.assertEqual(scrape.get_battery_status(self.root)["online"], False)
 
+    def test_mains_without_battery(self):
+        self.supply("AC0", online=1)
+        self.assertEqual(scrape.get_battery_status(self.root), {
+            "capacity": None, "online": True,
+        })
+        (self.root / "AC0" / "online").write_text("0")
+        self.assertEqual(scrape.get_battery_status(self.root), {
+            "capacity": None, "online": False,
+        })
+        (self.root / "AC0" / "online").unlink()
+        self.assertIsNone(scrape.get_battery_status(self.root))
+
+    def test_invalid_capacity_does_not_hide_mains(self):
+        self.supply("BAT0", capacity="invalid")
+        self.supply("AC0", online=0)
+        with contextlib.redirect_stderr(io.StringIO()) as errors:
+            status = scrape.get_battery_status(self.root)
+        self.assertEqual(status, {"capacity": None, "online": False})
+        self.assertIn("BAT0/capacity", errors.getvalue())
+
     def test_invalid_values_are_reported_and_not_used(self):
         self.supply("BAT0", capacity=101)
         self.supply("BAT1", capacity=50)
@@ -55,6 +75,8 @@ class BatteryStatusTests(unittest.TestCase):
             {"capacity": 25, "online": False},
             {"capacity": 25, "online": False},
             {"capacity": 25, "online": True},
+            {"capacity": None, "online": True},
+            {"capacity": None, "online": False},
             None,
         ]
 
@@ -70,6 +92,8 @@ class BatteryStatusTests(unittest.TestCase):
         self.assertEqual([json.loads(line) for line in output.getvalue().splitlines()], [
             {"battery": {"capacity": 25, "online": False}},
             {"battery": {"capacity": 25, "online": True}},
+            {"battery": {"capacity": None, "online": True}},
+            {"battery": {"capacity": None, "online": False}},
             {"battery": None},
         ])
 

@@ -53,51 +53,52 @@
         width: 10
         height: 16
         threshold: 0
-{{ if gt .battery.capacity 0 }}
+{{ if (bool .battery.online) }}
+      - !progress
+        position: { x: 9, y: 7 }
+        width: 2
+        height: 4
+        threshold: 2
+      - !progress
+        position: { x: 7, y: 10 }
+        width: 5
+        height: 2
+        threshold: 5
+      - !progress
+        position: { x: 8, y: 12 }
+        width: 2
+        height: 4
+        threshold: 2
+{{ else }}
+{{ $capacity := (ternary (bool .battery.capacity) .battery.capacity 0) }}
+{{ if gt $capacity 0 }}
       - !progress
         position: { x: 5, y: 17 }
         width: 8
         height: 3
         threshold: 8
 {{ end }}
-{{ if gt .battery.capacity 25 }}
+{{ if gt $capacity 25 }}
       - !progress
         position: { x: 5, y: 13 }
         width: 8
         height: 3
         threshold: 8
 {{ end }}
-{{ if gt .battery.capacity 50 }}
+{{ if gt $capacity 50 }}
       - !progress
         position: { x: 5, y: 9 }
         width: 8
         height: 3
         threshold: 8
 {{ end }}
-{{ if gt .battery.capacity 75 }}
+{{ if gt $capacity 75 }}
       - !progress
         position: { x: 5, y: 5 }
         width: 8
         height: 3
         threshold: 8
 {{ end }}
-{{ if (bool .battery.online) }}
-      # Lightning bolt indicates that external power is online.
-      - !progress
-        position: { x: 20, y: 7 }
-        width: 2
-        height: 4
-        threshold: 2
-      - !progress
-        position: { x: 18, y: 10 }
-        width: 5
-        height: 2
-        threshold: 5
-      - !progress
-        position: { x: 19, y: 12 }
-        width: 2
-        height: 4
-        threshold: 2
 {{ end }}
 {{ end }}
       - !image
